@@ -8,22 +8,22 @@ El propósito de este documento es definir detalladamente los requisitos funcion
 
 ### 1.2 Alcance del Producto
 
-Gestor-Camp es una plataforma multiusuario y escalable. Centraliza la exploración, registro y logística completa de eventos de toda índole. Permite que cualquier usuario busque e inscriba en eventos por ubicación, y además empodera a cualquier persona a crear y administrar sus propios eventos. Incluye un sistema de Billetera Virtual nativo para gestionar cobros y pagos internamente, un módulo de soporte técnico, flujos dinámicos de inscripción, división por equipos, y gestión de agendas, todo bajo una arquitectura robusta Orientada a Objetos.
+Gestor-Camp es una plataforma multiusuario y escalable. Centraliza la exploración, registro y logística completa de eventos de toda índole. Incluye un sistema de Billetera Virtual nativo (basado en un modelo Ledger) para gestionar cobros, pagos internos y retiros con comisiones, un módulo de soporte técnico, flujos dinámicos de inscripción y gestión de agendas, todo bajo una arquitectura robusta Orientada a Objetos y bases de datos relacionales.
 
 ## 2. Descripción General
 
 ### 2.1 Roles de Usuario y Permisos
 
-El sistema empodera a todos los usuarios, democratizando la creación de eventos bajo un esquema de Control de Acceso Basado en Roles (RBAC) con vistas específicas y jerarquías:
+El sistema empodera a todos los usuarios bajo un esquema de Control de Acceso Basado en Roles (RBAC) con vistas específicas y jerarquías:
 
 1. **Super Admin (Equipo Central):**
 * *Acceso:* Vista específica global de toda la plataforma.
-* *Capacidades:* Gestión de eventos, auditoría de usuarios, estadísticas globales, administración del Buzón de Soporte, y procesamiento manual de las solicitudes de retiro de fondos (Payouts) de los organizadores.
+* *Capacidades:* Gestión de eventos, auditoría de usuarios, administración del Buzón de Soporte, y procesamiento manual de las solicitudes de retiro de fondos (Payouts) verificando las comisiones aplicadas.
 
 
 2. **Organizador (Creador del Evento):**
 * *Acceso:* Vista de gestión interna para los eventos que ha creado.
-* *Capacidades:* Control total sobre la logística, edición de cupos, definición de campos extra requeridos. Posee acceso exclusivo a la gestión del **Saldo del Evento** y es el único autorizado para solicitar el retiro de fondos de dicho evento.
+* *Capacidades:* Control sobre la logística y definición de campos extra requeridos. Posee acceso exclusivo a la gestión del **Saldo del Evento** y es el único autorizado para solicitar el retiro de fondos, asumiendo las comisiones de la plataforma.
 
 
 3. **Co-Administrador (Invitado):**
@@ -33,67 +33,36 @@ El sistema empodera a todos los usuarios, democratizando la creación de eventos
 
 4. **Usuario Regular (Participante):**
 * *Acceso:* Vista pública de exploración y panel "Mis Eventos".
-* *Capacidades:* Búsqueda, inscripción a eventos, gestión de su **Saldo Personal (Billetera)** con capacidad de recarga para pagar inscripciones rápidamente.
+* *Capacidades:* Búsqueda, inscripción a eventos y gestión de su **Saldo Personal (Billetera)** con capacidad de recarga.
 
 
 
-## 3. Requisitos Funcionales (RF)
-
-### Módulo 1: Autenticación, Registro y Perfil
-
-* **RF-01.1 (Registro Base):** La cuenta principal en la plataforma se creará solicitando: Correo Electrónico (Email), Contraseña, Nombre Completo, Fecha de Nacimiento y un Username único.
-* **RF-01.2 (Seguridad):** Autenticación mediante JSON Web Tokens (JWT). Contraseñas cifradas con algoritmos fuertes (`bcrypt` mínimo de 10 iteraciones).
-
-### Módulo 2: Billeteras Virtuales y Transacciones
-
-* **RF-02.1 (Saldo Personal del Usuario):** Todo usuario tendrá una Billetera Virtual personal. Podrá recargar este saldo a través de la pasarela de pagos integrada (ej. Libélula), utilizando métodos locales como QR Simple o Tarjetas de Débito/Crédito.
-* **RF-02.2 (Saldo Específico del Evento):** Al crear un evento de pago, se generará una sub-cuenta (Ledger) aislada para ese evento. Este saldo no se mezcla con el saldo personal del creador.
-* **RF-02.3 (Flujo de Pago Interno):** Al inscribirse en un evento de pago, el costo se debitará automáticamente del "Saldo Personal" del participante y se acreditará inmediatamente en el "Saldo del Evento".
-* **RF-02.4 (Retiro de Fondos "Just-in-Time"):** El Organizador (Creador) podrá solicitar la liquidación del "Saldo del Evento". Al hacer clic en "Retirar", el sistema le exigirá en ese instante que suba una imagen de un Código QR bancario válido por el monto exacto solicitado.
-* **RF-02.5 (Procesamiento de Retiros):** La solicitud de retiro pasará a un estado "Pendiente". El equipo de Super Admins visualizará el QR subido en su dashboard, realizará el pago manualmente desde las cuentas de la plataforma, y marcará la solicitud como "Completada", descontando el saldo del evento.
-
-### Módulo 3: Creación y Configuración del Evento (Organizador)
-
-* **RF-03.1 (Creación y Localización):** Cualquier usuario puede crear un evento estableciendo obligatoriamente un País, Ciudad, fechas y horas. Deberá definir si el evento es gratuito o de pago.
-* **RF-03.2 (Campos Extras a la Carta):** El Organizador podrá activar interruptores (Toggles) para exigir datos específicos en la inscripción (ej. Tipo de Sangre, Cédula de Identidad, etc.).
-* **RF-03.3 (Co-Administración por Enlace):** El Creador generará un link encriptado para invitar a Co-Administradores, otorgándoles permisos logísticos pero bloqueando el acceso financiero.
-
-### Módulo 4: Exploración e Inscripción de Eventos
-
-* **RF-04.1 (Buscador Geográfico):** Listado dinámico de eventos públicos con filtros visuales por País y Ciudad.
-* **RF-04.2 (Flujo de Inscripción Inteligente):** Al unirse, el sistema evaluará si el usuario tiene Saldo Personal suficiente (si es de pago) y si ha llenado los Campos Extras requeridos. Si cumple ambos, la inscripción es instantánea.
-
-### Módulo 5: Herramientas Logísticas del Evento
-
-* **RF-05.1 (Gestor de Presupuesto Interno):** Módulo contable (Ingresos vs Egresos) para registrar gastos operativos del campamento, alimentado conceptualmente por el Saldo del Evento recaudado.
-* **RF-05.2 (Divisor de Equipos y Cronograma):** Herramientas para distribuir a los participantes inscritos en facciones (manual, aleatorio o por edades) y generación de agenda horaria compartida.
 
 ## 4. Requisitos No Funcionales (RNF)
 
 ### RNF-01: Interfaz y Experiencia de Usuario (UI/UX)
 
-* **RNF-01.1 (Estética y Framework):** Interfaz desarrollada en **Angular** combinada con **Tailwind CSS**. Deberá seguir el patrón "Glassmorphism" con micro-interacciones interactivas.
-* **RNF-01.2 (Diseño Adaptativo):** Obligatoriamente "Mobile First", asumiendo uso masivo en celulares durante los eventos, con Modo Oscuro nativo.
+* **RNF-01.1 (Estética y Framework):** Interfaz desarrollada en **Angular** combinada con **Tailwind CSS**. Deberá seguir el patrón "Glassmorphism".
+* **RNF-01.2 (Diseño Adaptativo):** Obligatoriamente "Mobile First", asumiendo uso masivo en celulares, con Modo Oscuro nativo.
 
-### RNF-02: Rendimiento y Optimización
+### RNF-02: Rendimiento y Arquitectura (Backend)
 
-* **RNF-02.1 (Componentes Reactivos):** Uso intensivo de `ReactiveForms` en Angular para el manejo eficiente de las validaciones de los "Campos Extras a la Carta", evitando renders innecesarios.
+* **RNF-02.1 (Framework Estructural):** El backend se construirá utilizando **NestJS (Node.js)** con **TypeScript**.
+* **RNF-02.2 (Paradigma Orientado a Objetos - OOP):** El desarrollo backend seguirá principios SOLID. Se utilizarán Clases, Interfaces y Herencia.
+* **RNF-02.3 (Inyección de Dependencias Nativa):** Se aprovechará exclusivamente el contenedor de DI nativo de NestJS (`@Injectable()`) para desacoplar Controladores, Servicios y Repositorios.
 
-### RNF-03: Arquitectura, Código y Patrones de Desarrollo (Backend)
+### RNF-03: Modelado de Datos y Patrón Ledger (PostgreSQL)
 
-* **RNF-03.1 (Framework Estructural):** El backend se construirá utilizando **NestJS (Node.js)** con **TypeScript**, asegurando una arquitectura modular empresarial.
-* **RNF-03.2 (Paradigma Orientado a Objetos - OOP):** Todo el desarrollo backend seguirá los principios SOLID de la Programación Orientada a Objetos. Se utilizarán Clases, Interfaces y Herencia donde aplique lógicamente en el dominio del problema.
-* **RNF-03.3 (Inyección de Dependencias Nativa):** Se aprovechará exclusivamente el contenedor de Inyección de Dependencias (DI) nativo de NestJS (`@Injectable()`) para desacoplar Controladores, Servicios y Repositorios. No se permiten instanciaciones directas (importaciones acopladas con `new`).
-* **RNF-03.4 (Patrón Ledger para Finanzas):** Los saldos de usuarios y eventos **no** se almacenarán como valores estáticos mutables. Se implementará una tabla inmutable de `Transacciones` (doble entrada) para calcular los saldos dinámicamente, garantizando precisión financiera y trazabilidad.
+* **RNF-03.1 (Base de Datos Relacional):** **PostgreSQL** será el motor principal. Se usarán columnas `JSONB` para almacenar las respuestas dinámicas de los usuarios a los "Campos Extras".
+* **RNF-03.2 (Implementación Estricta del Patrón Ledger):** Queda estrictamente prohibido usar campos de `saldo` estáticos y mutables (ej. un simple `UPDATE saldo = saldo - X`). La arquitectura debe contemplar al menos tres entidades inmutables:
+* `Accounts` (Las cuentas financieras de Usuarios, Eventos y la Plataforma misma).
+* `Transactions` (El agrupador lógico de una operación, ej. "Inscripción al evento X").
+* `Entries` (Los movimientos individuales de la transacción, registrando montos positivos y negativos).
 
-### RNF-04: Modelado de Datos y Tecnologías
 
-* **Frontend:** Angular + TypeScript + TailwindCSS.
-* **Backend:** NestJS (Node.js) + TypeScript.
-* **Base de Datos Relacional:** **PostgreSQL**. Se utilizará su capacidad relacional para asegurar la integridad de las transacciones financieras (ACID), y sus columnas de tipo `JSONB` para almacenar las respuestas de los "Campos Extras" dinámicos de los participantes.
-* **Pasarela de Pagos (Recargas):** Integración API RESTful con Libélula (o similar) mediante Webhooks seguros.
+* **RNF-03.3 (Cálculo de Saldos):** El saldo disponible de cualquier actor se obtendrá de forma dinámica (o mediante vistas materializadas) sumando todos sus `Entries` confirmados.
 
 ## 5. Restricciones Técnicas (Constraint Requirements)
 
-1. **Consistencia Transaccional (ACID):** El proceso de "Pago Interno" (descontar saldo al usuario y sumarlo al evento) debe encapsularse en una única Transacción de Base de Datos en PostgreSQL. Si alguna parte del proceso falla, debe ejecutarse un *Rollback* automático para evitar pérdida o creación de dinero fantasma.
-2. **Validación Exhaustiva:** La capa de Controladores en NestJS deberá utilizar *Pipes* y librerías como `class-validator` para sanitizar payloads, reaccionando dinámicamente a la configuración particular de campos extra de cada evento.
+1. **Consistencia Transaccional (ACID):** El proceso de "Pago Interno" o de "Cobro de Comisión" genera múltiples asientos contables (Entries). Toda la operación debe encapsularse en un `BEGIN` y `COMMIT` en PostgreSQL. Si una parte falla, se ejecuta un `ROLLBACK` total.
+2. **Validación Exhaustiva:** La capa de Controladores en NestJS deberá sanitizar payloads reaccionando dinámicamente a la configuración de campos extra de cada evento.
